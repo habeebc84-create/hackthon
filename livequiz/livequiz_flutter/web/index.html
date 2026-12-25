@@ -1,46 +1,123 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
-  <!--
-    If you are serving your web app in a path other than the root, change the
-    href value below to reflect the base path you are serving from.
-
-    The path provided below has to start and end with a slash "/" in order for
-    it to work correctly.
-
-    For more details:
-    * https://developer.mozilla.org/en-US/docs/Web/HTML/Element/base
-
-    This is a placeholder for base href that will be replaced by the value of
-    the `--base-href` argument provided to `flutter build`.
-  -->
   <base href="$FLUTTER_BASE_HREF">
-
   <meta charset="UTF-8">
   <meta content="IE=Edge" http-equiv="X-UA-Compatible">
-  <meta name="description" content="A new Flutter project.">
-
-  <!-- iOS meta tags & icons -->
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="description" content="LiveQuiz Arena — many phones, one room, one live leaderboard. Host a quiz, share the code, everyone plays together. Team SIMATS, LightHouse Hackathon.">
+  <meta name="theme-color" content="#10142B">
   <meta name="mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-status-bar-style" content="black">
-  <meta name="apple-mobile-web-app-title" content="livequiz">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="LiveQuiz Arena">
   <link rel="apple-touch-icon" href="icons/Icon-192.png">
-
-  <!-- Favicon -->
   <link rel="icon" type="image/png" href="favicon.png"/>
-
-  <title>livequiz</title>
+  <title>LiveQuiz Arena</title>
   <link rel="manifest" href="manifest.json">
+  <!-- Start the two big downloads in parallel with the bootstrap script. -->
+  <link rel="preload" href="main.dart.js" as="script">
+  <link rel="preload" href="canvaskit/canvaskit.wasm" as="fetch" type="application/wasm" crossorigin="anonymous">
+  <style>
+    /* Instant premium splash: pure inline CSS, paints before any JS loads.
+       Aurora mesh + spotlight beams + pollen dots (original, Scrolltide-inspired). */
+    html, body { margin: 0; padding: 0; height: 100%; background: #10142B; }
+    #splash {
+      position: fixed; inset: 0; z-index: 9999; overflow: hidden;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      color: #F2F3FA; text-align: center; padding: 24px; box-sizing: border-box;
+      background:
+        radial-gradient(60% 45% at 50% -10%, rgba(108,76,241,.55), transparent 70%),
+        radial-gradient(45% 35% at 85% 90%, rgba(184,230,46,.16), transparent 70%),
+        radial-gradient(50% 40% at 10% 85%, rgba(62,99,221,.30), transparent 70%),
+        linear-gradient(180deg, #171C3D 0%, #10142B 55%, #0B0E20 100%);
+      transition: opacity .55s ease;
+    }
+    #splash.done { opacity: 0; pointer-events: none; }
+    .aurora, .beam, .pollen { position: absolute; inset: 0; pointer-events: none; }
+    .aurora {
+      background:
+        radial-gradient(38% 30% at 22% 18%, rgba(108,76,241,.50), transparent 70%),
+        radial-gradient(34% 28% at 80% 26%, rgba(184,230,46,.20), transparent 70%),
+        radial-gradient(42% 34% at 55% 88%, rgba(62,99,221,.34), transparent 70%);
+      filter: blur(28px); animation: aurora-drift 11s ease-in-out infinite alternate;
+    }
+    @keyframes aurora-drift {
+      from { transform: translate3d(-2%, -1%, 0) scale(1); }
+      to   { transform: translate3d(2%, 2%, 0) scale(1.08); }
+    }
+    .beam {
+      background:
+        conic-gradient(from 168deg at 12% -6%, transparent 0deg, rgba(184,230,46,.13) 9deg, transparent 20deg),
+        conic-gradient(from 192deg at 88% -6%, transparent 0deg, rgba(150,120,255,.16) 9deg, transparent 20deg);
+      animation: beam-sway 8s ease-in-out infinite alternate; transform-origin: 50% 0;
+    }
+    @keyframes beam-sway { from { transform: rotate(-1.1deg); } to { transform: rotate(1.1deg); } }
+    .pollen {
+      background-image: radial-gradient(rgba(184,230,46,.5) 1.4px, transparent 1.6px);
+      background-size: 38px 38px; opacity: .20;
+      animation: pollen-drift 16s linear infinite;
+    }
+    @keyframes pollen-drift { from { background-position: 0 0; } to { background-position: 38px -76px; } }
+    .badge {
+      position: relative; width: 84px; height: 84px; border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+      background: radial-gradient(circle at 50% 42%, rgba(184,230,46,.85), rgba(184,230,46,.12) 68%, transparent 72%);
+      box-shadow: 0 0 64px rgba(184,230,46,.45); animation: pulse 2.2s ease-in-out infinite;
+    }
+    @keyframes pulse { 0%,100% { transform: scale(1); } 50% { transform: scale(1.06); } }
+    .badge svg { width: 40px; height: 40px; fill: #10142B; }
+    h1 { position: relative; margin: 22px 0 6px; font-size: clamp(30px, 7vw, 46px); font-weight: 800; letter-spacing: -.5px; }
+    .tag { position: relative; margin: 0; color: #C9CDE4; font-size: clamp(14px, 3.6vw, 17px); line-height: 1.45; max-width: 420px; }
+    .bar {
+      position: relative; margin-top: 34px; width: min(280px, 72vw); height: 6px;
+      border-radius: 99px; background: rgba(255,255,255,.13); overflow: hidden;
+    }
+    .bar::after {
+      content: ""; position: absolute; top: 0; bottom: 0; width: 42%; border-radius: 99px;
+      background: linear-gradient(90deg, #6C4CF1, #B8E62E);
+      animation: load-slide 1.25s ease-in-out infinite;
+    }
+    @keyframes load-slide { 0% { left: -45%; } 100% { left: 105%; } }
+    .loading { position: relative; margin-top: 14px; color: #AEB4D4; font-size: 14px; }
+    .slow { position: relative; margin-top: 10px; color: #8E94B8; font-size: 13px; display: none; max-width: 340px; line-height: 1.45; }
+    .slow a { color: #B8E62E; }
+    .foot { position: relative; margin-top: 30px; color: #7E84A8; font-size: 12.5px; }
+    @media (prefers-reduced-motion: reduce) {
+      .aurora, .beam, .pollen, .badge, .bar::after { animation: none; }
+      .bar::after { left: 29%; }
+    }
+  </style>
 </head>
 <body>
-  <!--
-    You can customize the "flutter_bootstrap.js" script.
-    This is useful to provide a custom configuration to the Flutter loader
-    or to give the user feedback during the initialization process.
-
-    For more details:
-    * https://docs.flutter.dev/platform-integration/web/initialization
-  -->
+  <div id="splash" role="status" aria-label="LiveQuiz Arena is loading">
+    <div class="aurora"></div>
+    <div class="beam"></div>
+    <div class="pollen"></div>
+    <div class="badge" aria-hidden="true">
+      <svg viewBox="0 0 24 24"><path d="M13 2 4.5 13.5H11L9.5 22 19 10h-6.5L13 2z"/></svg>
+    </div>
+    <h1>LiveQuiz Arena</h1>
+    <p class="tag">Many phones. One room. One live leaderboard.</p>
+    <div class="bar" aria-hidden="true"></div>
+    <p class="loading">Loading arena…</p>
+    <p class="slow" id="slow">First load downloads the arena (a few MB) — on slow networks this can take a little while. Still stuck? <a href="" onclick="location.reload();return false;">Tap to retry</a>.</p>
+    <p class="foot">Team SIMATS · LightHouse Hackathon</p>
+  </div>
+  <script>
+    // Fade the splash out as soon as Flutter paints its first frame.
+    window.addEventListener('flutter-first-frame', function () {
+      var s = document.getElementById('splash');
+      if (!s) return;
+      s.classList.add('done');
+      setTimeout(function () { s.remove(); }, 650);
+    });
+    // Honest slow-network hint instead of an endless spinner.
+    setTimeout(function () {
+      var el = document.getElementById('slow');
+      if (el) el.style.display = 'block';
+    }, 12000);
+  </script>
   <script src="flutter_bootstrap.js" async></script>
 </body>
 </html>

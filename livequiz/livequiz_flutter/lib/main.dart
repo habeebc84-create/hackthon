@@ -52,9 +52,11 @@ class LiveQuizApp extends StatelessWidget {
   }
 }
 
-/// Pollen dot field (original, Scrolltide-inspired): an even dot grid that
-/// glows and parts gently around the pointer. Capped density, subtle alpha
-/// so headline text stays crisp; still frame under reduced motion.
+/// Premium stage background (original, Scrolltide-inspired): layered aurora
+/// gradient mesh + twin spotlight beams + pollen dot field that glows and
+/// parts gently around the pointer. Same on every screen so the app feels
+/// like one arena; capped density and low alphas so text stays crisp;
+/// still frame under reduced motion.
 class PollenBackground extends StatefulWidget {
   const PollenBackground({super.key, required this.child});
   final Widget child;
@@ -93,22 +95,27 @@ class _PollenBackgroundState extends State<PollenBackground>
       onExit: (_) => setState(() => _pointer = null),
       child: Stack(
         children: [
+          // Base stage: deep ink with a violet crown glow.
           const Positioned.fill(
             child: DecoratedBox(
               decoration: BoxDecoration(
-                gradient: RadialGradient(
-                  center: Alignment(0, -0.85),
-                  radius: 1.25,
-                  colors: [Color(0xFF2A2160), _ink],
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [Color(0xFF1B2050), _ink, Color(0xFF0B0E20)],
+                  stops: [0, 0.55, 1],
                 ),
               ),
             ),
           ),
+          // Aurora mesh + spotlight beams + pollen, one repaint boundary.
           Positioned.fill(
-            child: AnimatedBuilder(
-              animation: _drift,
-              builder: (_, _) => CustomPaint(
-                painter: _PollenPainter(_pointer, _drift.value),
+            child: RepaintBoundary(
+              child: AnimatedBuilder(
+                animation: _drift,
+                builder: (_, _) => CustomPaint(
+                  painter: _StagePainter(_pointer, _drift.value),
+                ),
               ),
             ),
           ),
@@ -119,21 +126,88 @@ class _PollenBackgroundState extends State<PollenBackground>
   }
 }
 
-class _PollenPainter extends CustomPainter {
-  _PollenPainter(this.pointer, this.t);
+class _StagePainter extends CustomPainter {
+  _StagePainter(this.pointer, this.t);
   final Offset? pointer;
-  final double t;
+  final double t; // 0..1 slow drift cycle
+
+  void _blob(Canvas canvas, Offset c, double r, Color color, double alpha) {
+    canvas.drawCircle(
+      c,
+      r,
+      Paint()
+        ..color = color.withValues(alpha: alpha)
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 60),
+    );
+  }
+
+  void _beam(Canvas canvas, Offset apex, double sway, Color color) {
+    final dir = Offset(sway, 1);
+    final len = 1400.0;
+    final end = apex + dir * len;
+    final perp = Offset(-dir.dy, dir.dx);
+    final path = Path()
+      ..moveTo(apex.dx, apex.dy)
+      ..lineTo(end.dx + perp.dx * 190, end.dy + perp.dy * 190)
+      ..lineTo(end.dx - perp.dx * 190, end.dy - perp.dy * 190)
+      ..close();
+    canvas.drawPath(
+      path,
+      Paint()
+        ..shader = ui.Gradient.linear(apex, end, [
+          color.withValues(alpha: 0.14),
+          color.withValues(alpha: 0),
+        ])
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 24),
+    );
+  }
 
   @override
   void paint(Canvas canvas, Size size) {
+    final w = size.width, h = size.height;
+    final ph = t * math.pi * 2;
+    // Aurora mesh: three soft colour pools drifting slowly.
+    _blob(
+      canvas,
+      Offset(w * (0.20 + 0.04 * math.sin(ph)), h * 0.14),
+      w * 0.42,
+      _violet,
+      0.19,
+    );
+    _blob(
+      canvas,
+      Offset(w * (0.84 + 0.03 * math.cos(ph)), h * 0.30),
+      w * 0.34,
+      _lime,
+      0.13,
+    );
+    _blob(
+      canvas,
+      Offset(w * (0.55 + 0.05 * math.sin(ph + 2)), h * 0.92),
+      w * 0.46,
+      const Color(0xFF3E63DD),
+      0.15,
+    );
+    _blob(
+      canvas,
+      Offset(w * 0.5, -h * 0.08),
+      w * 0.55,
+      const Color(0xFF8A6CFF),
+      0.11,
+    );
+    // Twin followspot beams from the top corners, gentle sway.
+    final sway = math.sin(ph) * 0.05;
+    _beam(canvas, Offset(w * 0.10, -30), 0.22 + sway, _lime);
+    _beam(canvas, Offset(w * 0.90, -30), -0.22 + sway, const Color(0xFF9678FF));
+    // Pollen dot field over the aurora.
     const gap = 36.0;
-    final cols = (size.width / gap).ceil();
-    final rows = (size.height / gap).ceil();
+    final cols = (w / gap).ceil();
+    final rows = (h / gap).ceil();
     final paint = Paint();
     for (var r = 0; r <= rows; r++) {
       for (var c = 0; c <= cols; c++) {
-        var x = c * gap + math.sin(t * math.pi * 2 + r * 0.7) * 3;
-        var y = r * gap + math.cos(t * math.pi * 2 + c * 0.6) * 3;
+        var x = c * gap + math.sin(ph + r * 0.7) * 3;
+        var y = r * gap + math.cos(ph + c * 0.6) * 3;
         var alpha = 0.10;
         var radius = 1.6;
         final p = pointer;
@@ -153,11 +227,21 @@ class _PollenPainter extends CustomPainter {
         canvas.drawCircle(Offset(x, y), radius, paint);
       }
     }
+    // Soft vignette so edges fall away and centre content pops.
+    canvas.drawRect(
+      Offset.zero & size,
+      Paint()
+        ..shader = ui.Gradient.radial(
+          Offset(w / 2, h * 0.42),
+          math.max(w, h) * 0.75,
+          [Colors.transparent, const Color(0xFF05071A).withValues(alpha: 0.42)],
+          [0.55, 1],
+        ),
+    );
   }
 
   @override
-  bool shouldRepaint(_PollenPainter old) =>
-      old.pointer != pointer || old.t != t;
+  bool shouldRepaint(_StagePainter old) => old.pointer != pointer || old.t != t;
 }
 
 /// Staggered fade-rise entrance; instant under reduced motion.

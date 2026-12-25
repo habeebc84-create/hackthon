@@ -118,3 +118,24 @@ Scrolltide code, prompts or assets used):
   scores count up; final podium bars rise in staggered order; staggered
   fade-rise entrances throughout. One motion system (easeOutCubic,
   260–650 ms), reduced-motion respected, mobile single-column answers.
+
+## UI v3 — premium background + instant loading splash
+
+- **Premium stage background** on every screen (home, lobby, question,
+  leaderboard): layered aurora gradient mesh (violet/lime/blue colour pools
+  drifting slowly), twin followspot beams from the top corners, pollen dot
+  field, and a soft vignette — original Flutter `CustomPaint`, inspired by
+  [Scrolltide](https://www.scrolltide.co/components) references (inspiration
+  only; no Scrolltide code, prompts or assets used). Low alphas and capped
+  density keep text crisp; still frame under reduced motion.
+- **"Not opening" fix:** the web build is ~10 MB (CanvasKit + app JS) and
+  the host serves it uncompressed, so first load on mobile previously sat
+  on a blank white page with no feedback. `web/index.html` now paints an
+  instant premium splash (inline CSS only — aurora, beams, pollen,
+  branding, loading bar, "Loading arena…") before any JavaScript loads,
+  preloads `main.dart.js` + CanvasKit in parallel with the bootstrap, shows
+  an honest slow-network hint with retry after 12 s, and fades out on
+  Flutter's first frame. Page title/meta/theme colour also fixed.
+- Renderer note: CanvasKit kept (HTML renderer is removed in current
+  Flutter; the app's blur/glass effects need CanvasKit). Repeat visits are
+  fast via browser cache; first-visit cost is covered by the splash.

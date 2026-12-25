@@ -1,0 +1,7 @@
+class: Player
+table: quiz_player
+fields:
+  roomCode: String
+  nickname: String
+  score: int
+  isHost: bool

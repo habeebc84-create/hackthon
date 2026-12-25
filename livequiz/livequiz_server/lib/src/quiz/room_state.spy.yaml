@@ -1,0 +1,12 @@
+class: RoomState
+fields:
+  code: String
+  status: String
+  hostName: String
+  currentQuestion: int
+  totalQuestions: int
+  questionText: String
+  options: List<String>
+  correctIndex: int
+  questionStartedAt: DateTime?
+  players: List<PlayerInfo>

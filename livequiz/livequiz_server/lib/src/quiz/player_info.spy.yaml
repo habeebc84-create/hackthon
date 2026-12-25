@@ -1,0 +1,6 @@
+class: PlayerInfo
+fields:
+  nickname: String
+  score: int
+  isHost: bool
+  answered: bool

@@ -1,0 +1,30 @@
+services:
+  # Development services
+  postgres:
+    image: ghcr.io/serverpod/postgres:16
+    ports:
+      - "8090:5432"
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_DB: livequiz
+      POSTGRES_PASSWORD: "A_57rCb3UJrHQutH8KAkgCV8uMk3Uq06"
+    volumes:
+      - livequiz_data:/var/lib/postgresql/data
+
+
+  # Test services
+  postgres_test:
+    image: ghcr.io/serverpod/postgres:16
+    ports:
+      - "9090:5432"
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_DB: livequiz_test
+      POSTGRES_PASSWORD: "uzhf4sxNrKByLfnkByR-AiPSfe1hPtNs"
+    volumes:
+      - livequiz_test_data:/var/lib/postgresql/data
+
+
+volumes:
+  livequiz_data:
+  livequiz_test_data:

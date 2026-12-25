@@ -1,0 +1,9 @@
+class: AnswerRecord
+table: answer_record
+fields:
+  roomCode: String
+  nickname: String
+  questionIndex: int
+  choiceIndex: int
+  correct: bool
+  points: int

@@ -1,0 +1,9 @@
+class: QuizRoom
+table: quiz_room
+fields:
+  code: String
+  hostName: String
+  status: String
+  currentQuestion: int
+  questionStartedAt: DateTime?
+  createdAt: DateTime

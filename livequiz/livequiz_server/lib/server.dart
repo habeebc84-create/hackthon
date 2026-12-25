@@ -29,8 +29,30 @@ void run(List<String> args) async {
 
   // Checks if the flutter web app has been built and serves it if it has.
   final appDir = Directory(Uri(path: 'web/app').toFilePath());
-  if (appDir.existsSync()) {
-    // Serve the flutter web app under /.
+  // Fast web client: one small HTML file (~31 KB) served as the default
+  // page so the arena opens instantly on phones. It talks to the same
+  // quiz endpoints as the Flutter app, which stays available at
+  // /index.html (and on mobile). Flutter web is ~10 MB uncompressed
+  // (CanvasKit + app JS), which reads as "not opening" on slow networks.
+  final liteIndex = File(Uri(path: 'web/lite/index.html').toFilePath());
+  if (appDir.existsSync() && liteIndex.existsSync()) {
+    // Fast client at the root; Flutter build files under their own paths
+    // (/index.html opens the Flutter app). Plain static serving instead
+    // of FlutterRoute, whose SPA fallback would shadow the root page.
+    // Same private/no-cache headers FlutterRoute uses by default.
+    // Fast client at exactly '/'. The mount path is empty because the
+    // route's own path is '/' (mounting at '/' would double the slash
+    // and never match, leaving the Flutter index in charge of root).
+    pod.webServer.addRoute(StaticRoute.file(liteIndex), '');
+    pod.webServer.addRoute(StaticRoute.file(liteIndex), '/lite');
+    pod.webServer.addRoute(
+      StaticRoute.directory(
+        appDir,
+        cacheControlFactory: StaticRoute.privateNoCache(),
+      ),
+      '/',
+    );
+  } else if (appDir.existsSync()) {
     pod.webServer.addRoute(
       FlutterRoute(
         appDir,
@@ -40,6 +62,10 @@ void run(List<String> args) async {
       ),
       '/',
     );
+  } else if (liteIndex.existsSync()) {
+    // No Flutter build present: the fast client alone is the whole site.
+    pod.webServer.addRoute(StaticRoute.file(liteIndex), '/');
+    pod.webServer.addRoute(StaticRoute.file(liteIndex), '/**');
   } else {
     // If the flutter web app has not been built, serve the build app page.
     final defaultRoute = StaticRoute.file(

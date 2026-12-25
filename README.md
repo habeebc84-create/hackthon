@@ -84,6 +84,7 @@ plays to `ended`, and asserts stream events arrived.
 ```
 livequiz/
   livequiz_server/    Serverpod server (models, endpoints, migrations)
+    web/lite/         Fast web client (one 31.6 KB HTML file, served at /)
   livequiz_client/    Generated type-safe client
   livequiz_flutter/   Flutter app (web + mobile)
 screenshots/          App screenshots
@@ -139,3 +140,39 @@ Scrolltide code, prompts or assets used):
 - Renderer note: CanvasKit kept (HTML renderer is removed in current
   Flutter; the app's blur/glass effects need CanvasKit). Repeat visits are
   fast via browser cache; first-visit cost is covered by the splash.
+
+## UI v4 — fast web client (open fast, no lag)
+
+The default web page is now a **lightweight HTML/CSS/JS client**
+(`livequiz_server/web/lite/index.html`, one file, **31.6 KB** — no
+framework, no webfont, no images) served by the Serverpod web server at
+`/`. It talks to the exact same Serverpod quiz endpoints as the Flutter
+app (`POST {api}/quiz/<method>` with a JSON argument body) and refreshes
+room state by 1.2 s polling, with the same premium stage: aurora mesh,
+followspot beams, pollen field, frosted-glass cards, prism glow-ring
+CTAs, liquid bead timer, wash reveals, followspot leader row, animated
+podium and score count-up (original CSS/canvas, Scrolltide-inspired,
+inspiration only). Extras: shareable join links (`?code=XXXXXX`),
+copy code/link buttons, and silent rejoin after a refresh. The Flutter
+app is unchanged and still available at `/index.html` and on mobile,
+using the `watchRoom` stream.
+
+Why: Flutter web first load is ~10 MB uncompressed (CanvasKit wasm
+7.28 MB + `main.dart.js` 2.66 MB + assets), which took **11.3 s** to
+first frame in a headless test throttled to 10 Mbps / 100 ms RTT
+(8.39 MB transferred). The fast client transferred **31.9 KB** and was
+interactive in **0.31 s** under the same throttling — roughly **260×
+less data, 36× faster to open**. On slow networks it degrades
+gracefully: the page itself is the app, so there is no blank wait.
+
+Verified locally against the real Serverpod server + embedded
+PostgreSQL: two-browser end-to-end (host creates, player joins via deep
+link at 390 px, start, correct/wrong answers, auto-reveal, leaderboard
+order, play to `ended`, winner + podium), zero console errors, no
+mobile horizontal overflow, plus the existing Dart unit tests (5/5)
+and two-client stream check. Screenshots: `screenshots/home-v4.png`,
+`question-v4.png`, `mobile-v4.png`, `ended-v4.png`.
+
+Run/deploy is unchanged (`serverpod start` locally,
+`serverpod cloud deploy` for production) — the server serves the fast
+client at `/` automatically when `web/lite/index.html` is present.

@@ -1,0 +1,649 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="description" content="LiveQuiz Arena — many phones, one room, one live leaderboard. Host a quiz, share the code, everyone plays together. Team SIMATS, LightHouse Hackathon.">
+<meta name="theme-color" content="#10142B">
+<title>LiveQuiz Arena</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ccircle cx='50' cy='50' r='46' fill='%2310142B'/%3E%3Cpath d='M55 8 24 56h20l-8 36 34-50H49z' fill='%23B8E62E'/%3E%3C/svg%3E">
+<style>
+:root{
+  --ink:#10142B; --violet:#6C4CF1; --lime:#B8E62E;
+  --ease:cubic-bezier(.22,1,.36,1);
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html{-webkit-text-size-adjust:100%}
+body{
+  font-family:system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+  background:linear-gradient(180deg,#1B2050 0%,var(--ink) 55%,#0B0E20 100%);
+  color:#fff; min-height:100dvh; overflow-x:hidden;
+}
+/* ---- Premium stage background: aurora mesh + followspot beams + pollen.
+   Original CSS/canvas, Scrolltide-inspired (inspiration only). ---- */
+.stage{position:fixed;inset:0;overflow:hidden;pointer-events:none;z-index:0}
+.blob{position:absolute;border-radius:50%;filter:blur(60px);will-change:transform}
+.blob.v{width:84vw;height:84vw;max-width:640px;max-height:640px;left:-22vw;top:-30vw;background:rgba(108,76,241,.34);animation:drift1 24s ease-in-out infinite alternate}
+.blob.l{width:68vw;height:68vw;max-width:520px;max-height:520px;right:-24vw;top:6vh;background:rgba(184,230,46,.20);animation:drift2 28s ease-in-out infinite alternate}
+.blob.b{width:92vw;height:92vw;max-width:700px;max-height:700px;left:8vw;bottom:-46vw;background:rgba(62,99,221,.26);animation:drift1 32s ease-in-out infinite alternate-reverse}
+@keyframes drift1{from{transform:translate(0,0)}to{transform:translate(4vw,3vh)}}
+@keyframes drift2{from{transform:translate(0,0)}to{transform:translate(-3vw,4vh)}}
+.beam{position:absolute;top:-40px;width:340px;height:130vh;transform-origin:top center;filter:blur(18px);opacity:.5}
+.beam.left{left:4%;background:linear-gradient(180deg,rgba(184,230,46,.20),rgba(184,230,46,0) 70%);clip-path:polygon(46% 0,54% 0,100% 100%,0 100%);transform:rotate(13deg);animation:sway 24s ease-in-out infinite alternate}
+.beam.right{right:4%;background:linear-gradient(180deg,rgba(150,120,255,.22),rgba(150,120,255,0) 70%);clip-path:polygon(46% 0,54% 0,100% 100%,0 100%);transform:rotate(-13deg);animation:sway 24s ease-in-out infinite alternate-reverse}
+@keyframes sway{from{margin-left:-14px}to{margin-left:14px}}
+#pollen{position:absolute;inset:0;width:100%;height:100%}
+.vignette{position:absolute;inset:0;background:radial-gradient(ellipse 90% 75% at 50% 42%,transparent 55%,rgba(5,7,26,.45) 100%)}
+/* ---- Layout ---- */
+main{position:relative;z-index:1;max-width:720px;margin:0 auto;padding:28px 20px 48px}
+main.narrow{max-width:460px;padding-top:7vh}
+@keyframes rise{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}
+.rise{animation:rise .5s var(--ease) both}
+.rise.d1{animation-delay:.07s}.rise.d2{animation-delay:.14s}
+.hero{text-align:center}
+.badge{width:76px;height:76px;margin:0 auto 14px;border-radius:50%;display:grid;place-items:center;
+  background:rgba(184,230,46,.14);box-shadow:0 0 34px rgba(184,230,46,.35)}
+.badge svg{width:42px;height:42px;fill:var(--lime)}
+h1{font-size:42px;font-weight:900;letter-spacing:-.5px;line-height:1.05}
+.tag{color:rgba(255,255,255,.72);line-height:1.45;margin-top:10px;font-size:15px}
+.glass{
+  background:linear-gradient(135deg,rgba(255,255,255,.10),rgba(255,255,255,.04));
+  border:1px solid rgba(255,255,255,.16);border-radius:20px;
+  -webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);
+  padding:20px;
+}
+.panel{margin-top:26px}
+label{display:block;font-size:13px;color:rgba(255,255,255,.75);margin:0 0 6px 2px}
+input{
+  width:100%;padding:15px 14px;font-size:16px;color:#fff;
+  background:rgba(10,12,32,.55);border:1px solid rgba(255,255,255,.28);
+  border-radius:12px;outline:none;transition:border-color .2s,box-shadow .2s;
+}
+input:focus{border-color:var(--lime);box-shadow:0 0 0 3px rgba(184,230,46,.22)}
+input::placeholder{color:rgba(255,255,255,.38)}
+#code{text-transform:uppercase;letter-spacing:3px;font-weight:700}
+/* Prism / glow-ring CTA: spectral rim light travelling around the pill. */
+@property --spin{syntax:'<angle>';initial-value:0deg;inherits:false}
+.prism{
+  --spin:0deg;position:relative;display:block;width:100%;margin-top:16px;
+  padding:2px;border:0;border-radius:999px;cursor:pointer;
+  background:conic-gradient(from var(--spin),var(--lime),var(--violet),#3E63DD,#F5A524,var(--lime));
+  box-shadow:0 8px 26px rgba(108,76,241,.45);
+  animation:spin 6s linear infinite;transition:transform .26s var(--ease),opacity .2s;
+  font:inherit;
+}
+@keyframes spin{to{--spin:360deg}}
+.prism:active{transform:scale(.97)}
+.prism:disabled{opacity:.55;cursor:wait}
+.prism span{
+  display:flex;align-items:center;justify-content:center;gap:10px;
+  background:var(--violet);border-radius:999px;padding:17px 20px;
+  color:#fff;font-size:16px;font-weight:700;text-align:center;
+}
+.ghost{
+  display:block;width:100%;margin-top:16px;padding:17px 20px;cursor:pointer;
+  background:transparent;border:1.4px solid var(--lime);border-radius:999px;
+  color:var(--lime);font:inherit;font-size:16px;font-weight:700;
+  transition:transform .26s var(--ease),background .2s,opacity .2s;
+}
+.ghost:active{transform:scale(.97)}
+.ghost:disabled{opacity:.55;cursor:wait}
+.or{display:flex;align-items:center;gap:12px;margin:18px 0;color:rgba(255,255,255,.6);font-size:14px}
+.or::before,.or::after{content:"";flex:1;border-top:1px solid rgba(255,255,255,.18)}
+.error{color:#FF8A8E;text-align:center;margin-top:16px;font-size:15px;line-height:1.4}
+.foot{text-align:center;color:rgba(255,255,255,.45);font-size:12px;margin-top:24px;line-height:1.6}
+.foot a{color:rgba(255,255,255,.6)}
+/* ---- Room ---- */
+.topbar{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:22px}
+.topbar .room{font-size:20px;font-weight:800}
+.pill{background:rgba(108,76,241,.38);border-radius:999px;padding:6px 14px;font-size:12px;font-weight:700;letter-spacing:1px}
+.leave{background:none;border:0;color:rgba(255,255,255,.55);font:inherit;font-size:14px;cursor:pointer;padding:6px}
+.leave:hover{color:#fff}
+.center{text-align:center}
+.dim{color:rgba(255,255,255,.7)}
+.bigcode{
+  font-size:clamp(44px,13vw,64px);font-weight:900;letter-spacing:8px;color:var(--lime);
+  text-align:center;line-height:1.15;user-select:all;word-break:break-all;
+}
+.chips{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:20px}
+.chip{
+  display:inline-flex;align-items:center;gap:7px;padding:8px 14px;border-radius:999px;
+  border:1px solid rgba(255,255,255,.24);background:rgba(255,255,255,.06);font-size:15px;
+  animation:rise .45s var(--ease) both;
+}
+.chip.host{border-color:rgba(184,230,46,.7)}
+.chip .star{color:var(--lime)}
+.share{margin-top:14px;display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
+.share button{
+  background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.22);color:#fff;
+  border-radius:999px;padding:9px 16px;font:inherit;font-size:14px;cursor:pointer;
+}
+.share button:active{transform:scale(.96)}
+/* Question */
+.qmeta{display:flex;justify-content:space-between;align-items:baseline;color:rgba(255,255,255,.72);font-size:15px}
+.qmeta .secs{font-weight:800;color:var(--lime);font-size:17px}
+.qmeta .secs.danger{color:#FF6B6F}
+.segments{display:flex;gap:4px;margin-top:10px}
+.segments i{flex:1;height:6px;border-radius:999px;background:rgba(255,255,255,.14);transition:all .45s var(--ease)}
+.segments i.done{background:var(--lime)}
+.segments i.current{background:var(--violet);height:10px;margin-top:-2px}
+/* Liquid bead timer */
+.beadtrack{position:relative;height:20px;margin-top:10px}
+.beadtrack .track{position:absolute;left:0;right:0;top:5px;height:10px;border-radius:999px;background:rgba(255,255,255,.14)}
+.beadtrack .fill{position:absolute;left:0;top:5px;height:10px;border-radius:999px;min-width:18px;
+  background:linear-gradient(90deg,var(--violet),var(--lime));transition:width .3s var(--ease)}
+.beadtrack .bead{position:absolute;top:0;width:20px;height:20px;border-radius:50%;background:var(--lime);
+  box-shadow:0 0 14px rgba(184,230,46,.65);transition:left .3s var(--ease),transform .3s var(--ease),background .3s}
+.beadtrack .bead::after{content:"";position:absolute;left:4px;top:3px;width:6px;height:6px;border-radius:50%;background:rgba(255,255,255,.75)}
+.beadtrack.danger .fill{background:linear-gradient(90deg,var(--violet),#E5484D)}
+.beadtrack.danger .bead{background:#E5484D;box-shadow:0 0 14px rgba(229,72,77,.7);transform:scale(.82,1.15)}
+/* Palimpsest wash reveal */
+@keyframes wash{0%{opacity:.35;transform:translateX(-6%)}100%{opacity:0;transform:translateX(6%)}}
+.washwrap{position:relative;overflow:hidden;border-radius:20px;margin-top:16px}
+.washwrap::after{content:"";position:absolute;inset:0;pointer-events:none;border-radius:20px;
+  background:linear-gradient(100deg,rgba(108,76,241,.4),rgba(184,230,46,.28),transparent 70%);
+  animation:wash .65s var(--ease) both}
+.qtext{font-size:clamp(23px,6vw,28px);font-weight:800;text-align:center;line-height:1.3}
+.answered{text-align:center;color:rgba(255,255,255,.6);margin-top:8px;font-size:14px}
+.answers{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:20px}
+@media (max-width:420px){.answers{grid-template-columns:1fr}}
+.answer{
+  border:0;border-radius:16px;padding:20px 14px;cursor:pointer;color:#fff;
+  font:inherit;font-size:17px;font-weight:700;text-align:center;line-height:1.35;
+  transition:transform .26s var(--ease),opacity .45s,box-shadow .45s;
+  min-height:72px;
+}
+.answer.fresh{animation:rise .45s var(--ease) both}
+.answer:active{transform:scale(.96)}
+.answer:disabled{cursor:default}
+.answer.faded{opacity:.35}
+.answer.correct{background:var(--lime)!important;color:#000;box-shadow:0 0 28px rgba(184,230,46,.55)}
+.answer.mine{box-shadow:inset 0 0 0 3px #fff}
+.answer.wrongmine{box-shadow:inset 0 0 0 3px #FF6B6F}
+.flash{text-align:center;color:var(--lime);font-weight:800;font-size:18px;margin-top:16px;animation:rise .4s var(--ease) both}
+/* Leaderboard */
+.board{margin-top:28px;padding:16px}
+.board h2{font-size:18px;display:flex;align-items:center;gap:8px;margin-bottom:8px}
+.board h2 .trophy{color:var(--lime)}
+.row{display:flex;align-items:center;gap:12px;padding:9px 10px;border-radius:14px;position:relative}
+.row .rank{width:34px;height:34px;flex:none;border-radius:50%;display:grid;place-items:center;
+  background:rgba(108,76,241,.5);font-weight:800}
+.row.first .rank{background:var(--lime);color:#000}
+.row .name{flex:1;font-size:16px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.row .score{font-weight:800;font-size:16px;font-variant-numeric:tabular-nums}
+.row .tick{color:var(--lime);font-weight:900}
+/* Followspot on the leader */
+.row.leader{
+  background:linear-gradient(180deg,rgba(184,230,46,.20),rgba(184,230,46,.05));
+  border:1px solid rgba(184,230,46,.55);box-shadow:0 0 20px rgba(184,230,46,.25);
+}
+.row.leader::before{content:"";position:absolute;top:0;left:28px;width:36px;height:14px;
+  background:rgba(184,230,46,.35);clip-path:polygon(42% 0,58% 0,100% 100%,0 100%)}
+.row.leader .name{font-weight:800}
+/* Ended / podium */
+.trophybig{width:96px;height:96px;margin:0 auto 12px;border-radius:50%;display:grid;place-items:center;
+  background:rgba(184,230,46,.14);box-shadow:0 0 42px rgba(184,230,46,.4);font-size:46px}
+h2.over{font-size:36px;font-weight:900;text-align:center}
+.winner{text-align:center;font-size:20px;color:var(--lime);margin-top:6px}
+.podium{display:flex;align-items:flex-end;justify-content:center;gap:12px;margin-top:26px}
+.pod{flex:1;max-width:180px;text-align:center}
+.pod .medal{font-size:26px}
+.pod .pname{font-weight:800;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pod .pts{color:rgba(255,255,255,.6);font-size:12px;margin:2px 0 8px}
+.pod .bar{border-radius:12px 12px 0 0;display:flex;justify-content:center;padding-top:8px;
+  font-weight:900;font-size:20px;animation:grow .6s var(--ease) both;transform-origin:bottom}
+@keyframes grow{from{transform:scaleY(0)}to{transform:scaleY(1)}}
+.hidden{display:none!important}
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
+}
+</style>
+</head>
+<body>
+<div class="stage" aria-hidden="true">
+  <div class="blob v"></div><div class="blob l"></div><div class="blob b"></div>
+  <div class="beam left"></div><div class="beam right"></div>
+  <canvas id="pollen"></canvas>
+  <div class="vignette"></div>
+</div>
+
+<main id="home" class="narrow">
+  <div class="hero rise">
+    <div class="badge"><svg viewBox="0 0 100 100" aria-hidden="true"><path d="M55 8 24 56h20l-8 36 34-50H49z"/></svg></div>
+    <h1>LiveQuiz Arena</h1>
+    <p class="tag">Many phones. One room. One live leaderboard.<br>
+    Host a quiz, share the code, everyone plays together — powered by Serverpod.</p>
+  </div>
+  <form class="glass panel rise d1" id="homeForm" autocomplete="off">
+    <label for="name">Your nickname</label>
+    <input id="name" maxlength="24" placeholder="e.g. Habeeb" autocomplete="nickname">
+    <button class="prism" id="createBtn" type="submit"><span>▶&nbsp; Create a room (host)</span></button>
+    <div class="or">or join</div>
+    <label for="code">Room code</label>
+    <input id="code" maxlength="6" placeholder="K7PX2A" autocapitalize="characters" spellcheck="false">
+    <button class="ghost" id="joinBtn" type="button">Join room</button>
+    <p class="error hidden" id="homeError" role="alert"></p>
+  </form>
+  <p class="foot rise d2">Team SIMATS · LightHouse Hackathon · Track 01 Here, Together<br>
+  Fast web client · <a href="/index.html">Flutter app</a></p>
+</main>
+
+<main id="room" class="hidden">
+  <div class="topbar">
+    <div class="room" id="roomTitle">Room</div>
+    <div style="display:flex;align-items:center;gap:8px">
+      <span class="pill" id="statusPill">WAITING</span>
+      <button class="leave" id="leaveBtn" type="button">Leave</button>
+    </div>
+  </div>
+  <div id="roomBody"></div>
+  <section class="glass board" aria-label="Live leaderboard">
+    <h2><span class="trophy">🏆</span> Live leaderboard</h2>
+    <div id="boardRows"></div>
+  </section>
+</main>
+
+<script>
+"use strict";
+/* LiveQuiz Arena — fast web client.
+   One small HTML file (no framework, no webfont, no images) talking to the
+   same Serverpod endpoints as the Flutter app: POST {api}/quiz/<method>
+   with a JSON argument body. Room state refreshes by 1.2 s polling
+   (the Flutter client uses the watchRoom stream + the same polling idea).
+   Effects are original CSS/canvas, Scrolltide-inspired (inspiration only). */
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c =>
+  ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const OPTION_COLORS = ["#E5484D","#3E63DD","#F5A524","#30A46C"];
+const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+/* ---- API discovery: derive instantly, confirm via config only if unknown ---- */
+function deriveApi() {
+  const h = location.hostname;
+  if (h === "localhost" || h === "127.0.0.1") return "http://" + h + ":8080";
+  if (h.endsWith(".serverpod.space") && !h.includes(".api."))
+    return "https://" + h.replace(".serverpod.space", ".api.serverpod.space");
+  return null;
+}
+let apiBase = deriveApi();
+async function resolveApi() {
+  if (apiBase) return apiBase;
+  try {
+    const r = await fetch("/assets/assets/config.json");
+    const j = await r.json();
+    if (j.apiUrl) apiBase = j.apiUrl.replace(/\/$/, "");
+  } catch (_) {}
+  if (!apiBase) apiBase = location.origin;
+  return apiBase;
+}
+if (apiBase) { // warm the connection before the first tap
+  const l = document.createElement("link");
+  l.rel = "preconnect"; l.href = apiBase; document.head.appendChild(l);
+}
+async function call(method, args) {
+  const base = await resolveApi();
+  let res;
+  try {
+    res = await fetch(base + "/quiz/" + method, {
+      method: "POST",
+      headers: {"Content-Type": "text/plain;charset=UTF-8"},
+      body: JSON.stringify(args),
+    });
+  } catch (_) {
+    throw new Error("Could not reach the arena server. Check your connection and try again.");
+  }
+  if (!res.ok) {
+    // Serverpod surfaces endpoint exceptions as HTTP 500; map the common ones.
+    if (method === "joinRoom" || method === "getState")
+      throw new Error("Room not found. Check the code.");
+    throw new Error("Something went wrong on the server. Please try again.");
+  }
+  return res.json();
+}
+
+/* ---- State ---- */
+let me = null;          // {code, nickname, isHost}
+let state = null;       // latest RoomState
+let myChoice = -1, answeredFor = -1, flash = null, animatedFor = "";
+let pollTimer = null, tickTimer = null, lastRenderKey = "";
+const shownScores = new Map();
+
+function saveSession() {
+  try { localStorage.setItem("livequiz-session", JSON.stringify(me)); } catch (_) {}
+}
+function clearSession() {
+  try { localStorage.removeItem("livequiz-session"); } catch (_) {}
+}
+
+async function enterRoom(roomState, nickname, isHost) {
+  me = {code: roomState.code, nickname, isHost};
+  state = roomState; myChoice = -1; answeredFor = -1; flash = null;
+  saveSession();
+  history.replaceState(null, "", "?code=" + roomState.code);
+  $("home").classList.add("hidden");
+  $("room").classList.remove("hidden");
+  lastRenderKey = "";
+  render(true);
+  startPolling();
+}
+function leaveRoom() {
+  stopPolling();
+  me = null; state = null; clearSession();
+  history.replaceState(null, "", location.pathname);
+  $("room").classList.add("hidden");
+  $("home").classList.remove("hidden");
+  window.scrollTo(0, 0);
+}
+function startPolling() {
+  stopPolling();
+  pollTimer = setInterval(poll, 1200);
+  tickTimer = setInterval(tick, 250);
+}
+function stopPolling() {
+  if (pollTimer) clearInterval(pollTimer);
+  if (tickTimer) clearInterval(tickTimer);
+  pollTimer = tickTimer = null;
+}
+async function poll() {
+  // Poll even when hidden (browsers throttle timers there anyway) so a
+  // host phone with the screen dimmed still tracks joins/answers.
+  if (!me) return;
+  try {
+    const s = await call("getState", {code: me.code});
+    if (me && s.code === me.code) { state = s; render(false); }
+  } catch (_) { /* keep last state; next poll retries */ }
+}
+function secondsLeft() {
+  if (!state || !state.questionStartedAt) return 20;
+  const started = Date.parse(state.questionStartedAt);
+  if (isNaN(started)) return 20;
+  return Math.max(0, Math.min(20, 20 - Math.floor((Date.now() - started) / 1000)));
+}
+function tick() {
+  if (!state || state.status !== "question") return;
+  const el = $("secs"), fill = $("beadFill"), bead = $("bead"), track = $("beadTrack");
+  if (!el) return;
+  const left = secondsLeft();
+  el.textContent = left + " s";
+  el.classList.toggle("danger", left <= 5);
+  const pct = Math.max(0, Math.min(100, left / 20 * 100));
+  if (fill) fill.style.width = pct + "%";
+  if (bead) bead.style.left = "calc(" + pct + "% - 10px)";
+  if (track) track.classList.toggle("danger", left <= 5);
+}
+
+/* ---- Rendering (only re-render the body when something visible changes) ---- */
+function render(force) {
+  if (!state || !me) return;
+  $("roomTitle").textContent = "Room " + state.code;
+  $("statusPill").textContent = state.status.toUpperCase();
+  const key = [state.status, state.currentQuestion, state.players.length,
+    state.players.map(p => p.nickname + ":" + p.score + ":" + (p.answered ? 1 : 0)).join(","),
+    myChoice, answeredFor, flash].join("|");
+  if (!force && key === lastRenderKey) return;
+  lastRenderKey = key;
+  const body = $("roomBody");
+  if (state.status === "waiting") body.innerHTML = waitingHtml();
+  else if (state.status === "question" || state.status === "reveal") body.innerHTML = questionHtml();
+  else if (state.status === "ended") body.innerHTML = endedHtml();
+  wireBody();
+  renderBoard();
+  tick();
+}
+function waitingHtml() {
+  const chips = state.players.map((p, i) =>
+    `<span class="chip${p.isHost ? " host" : ""}" style="animation-delay:${i * 70}ms">
+       <span class="star">${p.isHost ? "★" : "●"}</span>${esc(p.nickname)}</span>`).join("");
+  return `
+    <p class="center dim">Share this code with everyone in the room:</p>
+    <div class="glass" style="margin-top:10px;padding:18px 12px">
+      <div class="bigcode">${esc(state.code)}</div>
+      <p class="center">${state.players.length} player(s) in the room · host: ${esc(state.hostName)}</p>
+      <div class="share">
+        <button type="button" id="copyCode">Copy code</button>
+        <button type="button" id="copyLink">Copy join link</button>
+      </div>
+    </div>
+    <div class="chips">${chips}</div>
+    <div style="margin-top:28px">
+      ${me.isHost
+        ? `<button class="prism" id="startBtn" type="button"><span>🚀&nbsp; Start quiz</span></button>`
+        : `<p class="center dim">Waiting for the host to start…</p>`}
+    </div>`;
+}
+function questionHtml() {
+  const s = state, reveal = s.status === "reveal";
+  const answered = s.players.filter(p => p.answered).length;
+  const segs = Array.from({length: s.totalQuestions}, (_, i) => {
+    const done = i < s.currentQuestion || (i === s.currentQuestion && reveal);
+    const cur = i === s.currentQuestion;
+    return `<i class="${done ? "done" : cur ? "current" : ""}"></i>`;
+  }).join("");
+  const left = secondsLeft();
+  const freshKey = s.currentQuestion + "-" + s.status;
+  const fresh = animatedFor !== freshKey;
+  animatedFor = freshKey;
+  const answers = s.options.map((opt, i) => {
+    const isCorrect = reveal && i === s.correctIndex;
+    const isMine = answeredFor === s.currentQuestion && myChoice === i;
+    const cls = ["answer", fresh ? "fresh" : "",
+      isCorrect ? "correct" : "",
+      reveal && !isMine && !isCorrect ? "faded" : "",
+      isMine ? (reveal && !isCorrect ? "wrongmine" : "mine") : ""].join(" ");
+    return `<button type="button" class="${cls}" data-answer="${i}"
+      style="background:${OPTION_COLORS[i % 4]};animation-delay:${i * 70}ms"
+      ${reveal ? "disabled" : ""}>${"ABCD"[i]}. ${esc(opt)}</button>`;
+  }).join("");
+  const hostLabel = reveal
+    ? (s.currentQuestion + 1 >= s.totalQuestions ? "Show final results" : "Next question")
+    : "Reveal answer now";
+  return `
+    <div class="qmeta">
+      <span>Question ${s.currentQuestion + 1} of ${s.totalQuestions}</span>
+      <span class="secs${left <= 5 && !reveal ? " danger" : ""}" id="secs">${reveal ? "Answer revealed" : left + " s"}</span>
+    </div>
+    <div class="segments">${segs}</div>
+    <div class="beadtrack${left <= 5 && !reveal ? " danger" : ""}" id="beadTrack">
+      <div class="track"></div>
+      <div class="fill" id="beadFill" style="width:${reveal ? 0 : left / 20 * 100}%"></div>
+      <div class="bead" id="bead" style="left:calc(${reveal ? 0 : left / 20 * 100}% - 10px)"></div>
+    </div>
+    <div class="washwrap"><div class="glass">
+      <p class="qtext">${esc(s.questionText)}</p>
+      <p class="answered">${answered} of ${s.players.length} answered</p>
+    </div></div>
+    <div class="answers">${answers}</div>
+    ${flash ? `<p class="flash">${esc(flash)}</p>` : ""}
+    ${me.isHost ? `<button class="prism" id="advanceBtn" type="button"><span>${hostLabel}</span></button>` : ""}`;
+}
+function endedHtml() {
+  const s = state, winner = s.players[0];
+  const order = [];
+  if (s.players.length > 1) order.push(1);
+  if (s.players.length > 0) order.push(0);
+  if (s.players.length > 2) order.push(2);
+  const heights = [110, 76, 56], medals = ["🥇", "🥈", "🥉"];
+  const podium = order.map(rank => {
+    const p = s.players[rank];
+    const bg = rank === 0
+      ? "linear-gradient(180deg,#B8E62E,rgba(184,230,46,.35))"
+      : "linear-gradient(180deg,#6C4CF1,rgba(108,76,241,.35))";
+    return `<div class="pod">
+      <div class="medal">${medals[rank]}</div>
+      <div class="pname">${esc(p.nickname)}</div>
+      <div class="pts">${p.score} pts</div>
+      <div class="bar" style="height:${heights[rank]}px;background:${bg};
+        color:${rank === 0 ? "#000" : "#fff"};animation-delay:${rank * 120}ms">${rank + 1}</div>
+    </div>`;
+  }).join("");
+  return `
+    <div class="trophybig">🏆</div>
+    <h2 class="over">Game over!</h2>
+    ${winner ? `<p class="winner">${esc(winner.nickname)} wins with ${winner.score} points</p>` : ""}
+    ${s.players.length ? `<div class="podium">${podium}</div>` : ""}
+    <button class="ghost" id="againBtn" type="button">Play again (new room)</button>`;
+}
+function renderBoard() {
+  const rows = state.players.map((p, i) => {
+    const leader = i === 0 && state.players.length > 1;
+    return `<div class="row${i === 0 ? " first" : ""}${leader ? " leader" : ""}">
+      <span class="rank">${i + 1}</span>
+      <span class="name">${esc(p.nickname)}${p.isHost ? " (host)" : ""}</span>
+      ${p.answered ? `<span class="tick" aria-label="answered">✓</span>` : ""}
+      <span class="score" data-score="${esc(p.nickname)}">${shownScores.get(p.nickname) ?? p.score}</span>
+    </div>`;
+  }).join("");
+  $("boardRows").innerHTML = rows || `<p class="dim">No players yet.</p>`;
+  // Score count-up toward the real value.
+  for (const p of state.players) {
+    const from = shownScores.get(p.nickname) ?? p.score;
+    if (from === p.score || reduced) { shownScores.set(p.nickname, p.score); continue; }
+    const el = document.querySelector(`[data-score="${CSS.escape(p.nickname)}"]`);
+    const t0 = performance.now();
+    const step = now => {
+      const v = Math.min(1, (now - t0) / 450);
+      const cur = Math.round(from + (p.score - from) * (1 - Math.pow(1 - v, 3)));
+      if (el) el.textContent = cur;
+      if (v < 1) requestAnimationFrame(step);
+      else shownScores.set(p.nickname, p.score);
+    };
+    requestAnimationFrame(step);
+  }
+}
+function wireBody() {
+  const on = (id, fn) => { const el = $(id); if (el) el.addEventListener("click", fn); };
+  on("copyCode", async e => { await copyText(state.code); e.target.textContent = "Copied!"; });
+  on("copyLink", async e => {
+    await copyText(location.origin + location.pathname + "?code=" + state.code);
+    e.target.textContent = "Link copied!";
+  });
+  on("startBtn", async e => {
+    e.target.disabled = true;
+    try { state = await call("startGame", {code: me.code}); render(true); }
+    catch (err) { flash = err.message; render(true); }
+  });
+  on("advanceBtn", async e => {
+    e.target.disabled = true; flash = null;
+    try { state = await call("advance", {code: me.code}); render(true); }
+    catch (err) { flash = err.message; render(true); }
+  });
+  on("againBtn", leaveRoom);
+  document.querySelectorAll("[data-answer]").forEach(btn =>
+    btn.addEventListener("click", () => answer(Number(btn.dataset.answer))));
+}
+async function copyText(text) {
+  try { await navigator.clipboard.writeText(text); }
+  catch (_) {
+    const ta = document.createElement("textarea");
+    ta.value = text; document.body.appendChild(ta);
+    ta.select(); document.execCommand("copy"); ta.remove();
+  }
+}
+async function answer(i) {
+  if (!state || answeredFor === state.currentQuestion) return;
+  myChoice = i; answeredFor = state.currentQuestion;
+  render(true);
+  try {
+    const pts = await call("submitAnswer",
+      {code: me.code, nickname: me.nickname, choiceIndex: i});
+    flash = pts > 0 ? "+" + pts + " points!" : "Locked in. Waiting for others…";
+  } catch (e) { flash = e.message; }
+  render(true);
+  poll();
+}
+
+/* ---- Home ---- */
+let busy = false;
+async function go(create) {
+  if (busy) return;
+  const name = $("name").value.trim();
+  const code = $("code").value.trim().toUpperCase();
+  const err = $("homeError");
+  err.classList.add("hidden");
+  if (!name) { err.textContent = "Enter your nickname first."; err.classList.remove("hidden"); $("name").focus(); return; }
+  if (!create && code.length !== 6) {
+    err.textContent = "Enter the 6-character room code."; err.classList.remove("hidden"); $("code").focus(); return;
+  }
+  busy = true;
+  $("createBtn").disabled = true; $("joinBtn").disabled = true;
+  try {
+    const s = create
+      ? await call("createRoom", {hostName: name})
+      : await call("joinRoom", {code, nickname: name});
+    await enterRoom(s, name, create);
+  } catch (e) {
+    err.textContent = e.message; err.classList.remove("hidden");
+  } finally {
+    busy = false;
+    $("createBtn").disabled = false; $("joinBtn").disabled = false;
+  }
+}
+$("homeForm").addEventListener("submit", e => { e.preventDefault(); go(true); });
+$("joinBtn").addEventListener("click", () => go(false));
+$("leaveBtn").addEventListener("click", leaveRoom);
+document.addEventListener("visibilitychange", () => { if (!document.hidden) poll(); });
+
+/* Prefill code from ?code=XXXXXX and restore nickname / session. */
+(function init() {
+  const params = new URLSearchParams(location.search);
+  const code = (params.get("code") || "").toUpperCase();
+  if (code) $("code").value = code;
+  let saved = null;
+  try { saved = JSON.parse(localStorage.getItem("livequiz-session") || "null"); } catch (_) {}
+  if (saved && saved.nickname) $("name").value = saved.nickname;
+  if (saved && saved.code && (!code || code === saved.code)) {
+    // Rejoin silently (server returns the existing player for same nickname).
+    call("joinRoom", {code: saved.code, nickname: saved.nickname})
+      .then(s => { if (s.status !== "ended") enterRoom(s, saved.nickname, !!saved.isHost); })
+      .catch(() => clearSession());
+  } else if (code) {
+    $("name").focus();
+  }
+})();
+
+/* ---- Pollen field: capped dots, pointer glow/part, pauses off-screen ---- */
+(function pollen() {
+  const canvas = $("pollen"), ctx = canvas.getContext("2d");
+  let w = 0, h = 0, pointer = null, raf = null;
+  function resize() {
+    const dpr = Math.min(1.5, devicePixelRatio || 1);
+    w = innerWidth; h = innerHeight;
+    canvas.width = w * dpr; canvas.height = h * dpr;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    draw(performance.now());
+  }
+  function draw(now) {
+    ctx.clearRect(0, 0, w, h);
+    const gap = 36, ph = now / 24000 * Math.PI * 2;
+    for (let y = 0; y <= h; y += gap) {
+      for (let x = 0; x <= w; x += gap) {
+        let px = x + Math.sin(ph + y / gap * .7) * 3;
+        let py = y + Math.cos(ph + x / gap * .6) * 3;
+        let alpha = .10, radius = 1.6;
+        if (pointer) {
+          const dx = px - pointer.x, dy = py - pointer.y;
+          const d = Math.hypot(dx, dy);
+          if (d < 130 && d > 1) {
+            const f = 1 - d / 130;
+            alpha += f * .45; radius += f * 2.2;
+            px += dx / d * f * 10; py += dy / d * f * 10;
+          }
+        }
+        ctx.beginPath();
+        ctx.arc(px, py, radius, 0, Math.PI * 2);
+        ctx.fillStyle = "rgba(184,230,46," + Math.min(.6, alpha) + ")";
+        ctx.fill();
+      }
+    }
+  }
+  function loop(now) { draw(now); raf = requestAnimationFrame(loop); }
+  function start() { if (!raf && !reduced && !document.hidden) raf = requestAnimationFrame(loop); }
+  function stop() { if (raf) cancelAnimationFrame(raf); raf = null; }
+  addEventListener("resize", resize);
+  addEventListener("pointermove", e => { pointer = {x: e.clientX, y: e.clientY}; }, {passive: true});
+  document.addEventListener("visibilitychange", () => document.hidden ? stop() : start());
+  resize(); start();
+})();
+</script>
+</body>
+</html>

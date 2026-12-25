@@ -96,3 +96,25 @@ Built with Flutter, Dart and Serverpod 4.2 (open source). AI assistance
 reviewed, tested and verified the result (unit tests + two-client end-to-end
 check + live screenshots). No secrets are committed — `config/passwords.yaml`
 is gitignored and Serverpod Cloud manages production secrets.
+
+## UI v2 — game-show motion design
+
+Original Flutter implementations inspired by animated-component references
+at [Scrolltide](https://www.scrolltide.co/components) (inspiration only; no
+Scrolltide code, prompts or assets used):
+
+- **Followspot** — theatre beam + glow on the leaderboard leader.
+- **Prism Key / Glow Ring** — spectral rim light travelling around the
+  primary CTA (Create room / Start quiz / Next question), press spring.
+- **Vellum** — frosted-glass cards (join panel, room code, question,
+  leaderboard) with sheen and hairline borders.
+- **Enamel Drop / liquid bead** — glossy bead timer that squeezes as time
+  runs low, plus bead-style question progress segments.
+- **Palimpsest wash** — violet-lime colour wash sweeps in each new
+  question/reveal and points flash (fast, never blocks reading).
+- **Pollen field** — pointer-reactive dot grid that glows and parts around
+  the cursor; capped density, subtle alpha, text stays crisp.
+- Answer tiles press-scale with correct-answer glow and wrong-pick ring;
+  scores count up; final podium bars rise in staggered order; staggered
+  fade-rise entrances throughout. One motion system (easeOutCubic,
+  260–650 ms), reduced-motion respected, mobile single-column answers.
